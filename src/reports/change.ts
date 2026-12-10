@@ -10,6 +10,16 @@ function schedule(current:Body,station:string) {
   return current.stations.find(row=>row.station===station)?.pairs ?? [];
 }
 
+function courseChange(before:Body["course"],after:Body["course"]) {
+  const old=new Map(before.map(row=>[row.id,row]));
+  const ids=[...new Set([...before,...after].map(row=>row.id))].sort(lex);
+  return ids.map(id=>{
+    const earlier=old.get(id)??null,later=after.find(row=>row.id===id)??null;
+    return {id,earlier,later,qualified:!earlier?.complete&&!!later?.complete,
+      disqualified:!!earlier?.complete&&!later?.complete};
+  });
+}
+
 function token(row:Body["references"][number]) {
   return row.file+"/"+row.from+"/"+row.sha;
 }
@@ -38,5 +48,6 @@ export function compare(before:unknown,after:unknown) {
       const a=schedule(old,id),b=schedule(newer,id);
       return {station:id,earlier:a,later:b,newCoverage:extent(b,a),lostCoverage:extent(a,b)};
     }),
+    course:courseChange(old.course,newer.course),
   };
 }

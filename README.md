@@ -12,11 +12,14 @@
 
 - TRIAL 后有单据号、修订号、台位、通道、起止刻度、pass 或 fail，以及说明。
 - CHECK 后有单据号、修订号、台位、观察单号、观察单修订号、accept 或 reject，以及目标观察单整行 SHA-256。
-- CANCEL 后有单据号、修订号、台位、对象类型 trial 或 review，以及撤回说明。
+- CANCEL 后有单据号、修订号、台位、对象类型 trial、review 或 course，以及撤回说明。
+- COURSE（也接受 COMPANION、FOLLOW、SEGMENT、LINK、SEQUENCE、SCRIPT、PLAN、PAIR）为课程配套记录。前面依次是单据号、修订号、本台位、上一段（台位名、另一份配套的单据号或某次 TRIAL 的单据号；`-` 表示不依赖上一段）、结束后的最长等待刻度（`*` 表示不限）以及本段实际覆盖。覆盖可写任意多段，每段写成「起 止」两列或 `起-止`；每段与台位自己的双路有效区间相交后才算有据，相交后的任意片段都可分段使用。最后多出的一格为说明。上一段也可省略，届时本台位只按双路有效独立开始一套次序。课程配套不参与观察单、检查单的规则：它们不能互相顶替 TRIAL 或 CHECK，也不能把某台位的证据借给另一台位。
 
-规则有 event、requiredDuration、stations 和 publishers。台位配置 id、label、channels。通道配置 id、household 和 observer，household 表示需一起失效的共同条件。每个出具方配置 id、role、team、stations。role 只接受 observer 或 reviewer。收件分钟与演练覆盖刻度互不混用。窗口含起点与不含终点。修订从 1 按连续编号接收，原出具方保有修订权，同分钟的不同原件不竞选胜者。检查人必须属于与观察方不同的队且有台位权限，引用必须指到当时有效的准确行。有效拒绝阻止同一观察单发证。
+规则有 event、requiredDuration、stations 和 publishers，可另有 orders 公布两套教学次序。台位配置 id、label、channels。通道配置 id、household 和 observer，household 表示需一起失效的共同条件。每个出具方配置 id、role、team、stations。role 接受 observer、reviewer 或 course（也接受 teacher、planner、coordinator 等课程同义词）。orders 为数组，每项可写成 `{id, stations}` 或 `台位>台位` 字符串；未给出时按台位 id 顺序生成 morning 与 afternoon 两套相反次序。课程角色只能报 COURSE 及 course 撤回，不能报观察或检查结论。收件分钟与演练覆盖刻度互不混用。窗口含起点与不含终点。修订从 1 按连续编号接收，原出具方保有修订权，同分钟的不同原件不竞选胜者。检查人必须属于与观察方不同的队且有台位权限，引用必须指到当时有效的准确行。有效拒绝阻止同一观察单发证。
 
 台位拥有两个同时覆盖的合格通道，且共同条件和观察队分别不同，才构成有效证据。全线有效窗口是各台位有效窗口的交集。短于要求的窗口可在预览确认，不能签发。可签时选择最长的一段，并列取更早起点。公开报告只覆盖所选时段的原件引用。
+
+课程配套只增减某台位在某一套次序里可讲的片段，不改变台位的双路有效区间、已接受的观察或台位预览。每套公布的次序单独判定：先办台位独立要有两路有效，后继台位要有对应上一段的配套且在最长等待内接上，且两段各自都长到所需刻度。一套次序的完整不等于另一套取得资格。任一时刻的判定按当时的收件截止分钟计算，存档保留该分钟下的结论及其原因；后来补来的更晚配套只影响新的截止分钟，先前发出的档案仍可复算与比较。
 
 ## 运行指令
 
@@ -33,9 +36,11 @@
 | calendar | --applications 指向参观请求 JSON。按文件顺序安排，每项有 id、start、end、duration、stations。只占用实际参观的台位。 |
 | continuity | 查看接力边界和所选时段内的完整连续证据。 |
 | table | 逐台位和通道查看总时长、有效时长和实际采用时长。 |
+| course | 按 cutoff 分别查看每套公布次序能否完成、可从哪些刻度开始、实际能走到第几段，以及截止时仍缺哪一段的哪一类证明。同时列出已生效的课程配套；line 与 stations 段就是管理员所用的台位有效与不可用区间，课程配套变化不改变它们。 |
 | issue | --name、--out 指定档案编号和新档路径。 |
 | verify | 只需 --manifest 与 --archive，从原件复算指定档案。 |
 | original | 同 verify，另用 --ref 指定原始观察或检查单号，按字节范围查证。 |
-| compare | 用 --prior 和 --archive 比对相同展线、相同观察范围和不同收件时点的档案。 |
+| compare | 用 --prior 和 --archive 比对相同展线、相同观察范围和不同收件时点的档案；course 段列出每套次序的取得、失去与未变。 |
+| plan、sequence、curriculum、orders | course 的同义操作。 |
 
 常规成功退出 0。预览时资料没有可签窗口退出 2。复算不一致或引用不存在退出 3。输入及文件问题退出 1。输出文件不会覆盖。

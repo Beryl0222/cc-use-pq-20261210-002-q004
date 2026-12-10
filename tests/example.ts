@@ -92,3 +92,19 @@ export async function fixture() {
   ]);
   return {folder,policy,manifest,files};
 }
+
+export function course(name:string,station:string,previous:string,wait:number,
+  spans:[number,number][],revision=1,note='配套交接') {
+  return ["COURSE",name,String(revision),station,previous,String(wait),
+    ...spans.flatMap(([start,end])=>[String(start),String(end)]),note];
+}
+
+export function courseRule() {
+  const value=structuredClone(rule) as typeof rule & {orders?:unknown};
+  const publishers=value.publishers as {id:string;role:string;team:string;stations:string[]}[];
+  publishers.push({id:"Desk",role:"course",team:"Desk",stations:["Hill","River"]});
+  return {...value,orders:[
+    {id:"morning",stations:["Hill","River"]},
+    {id:"afternoon",stations:["River","Hill"]},
+  ]};
+}

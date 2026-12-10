@@ -1,6 +1,6 @@
 import { lex,unique } from "./fields.js";
 import type { Bundle,Document,Evidence } from "../wire/bundles.js";
-import { parseEntry,subject,type Exercise,type Located,type Review } from "./entries.js";
+import { parseEntry,subject,type Course,type Exercise,type Located,type Review } from "./entries.js";
 import type { Publisher,Rules } from "./policy.js";
 
 export interface Disposition {
@@ -73,13 +73,17 @@ export interface Decision {
 function permitted(row:Located,rules:Rules,issuer:Publisher) {
   const place=rules.stations.find(station=>station.id===row.station);
   if (!place || !issuer.stations.includes(place.id)) return "outside station scope";
-  if (row.kind==="trial") {
+  if (row.kind==="course") {
+    // Any publisher already trusted for this station may file companions.
+  } else if (row.kind==="trial") {
     const assigned=place.channels.find(channel=>channel.id===row.channel);
     if (!assigned || assigned.observer!==issuer.id || issuer.role!=="observer") {
       return "publisher cannot file that trial";
     }
-  } else if ((row.kind==="review" || row.type==="review") && issuer.role!=="reviewer") {
-    return "not a review publisher";
+  } else if (row.kind==="review" || (row.kind==="cancel" && row.type==="review")) {
+    if (issuer.role!=="reviewer") return "not a review publisher";
+  } else if (row.kind==="cancel" && row.type==="course") {
+    // Any publisher already trusted for this station may withdraw companions.
   } else if (row.kind==="cancel" && row.type==="trial" && issuer.role!=="observer") {
     return "not a trial publisher";
   }
@@ -150,11 +154,13 @@ class History {
   open() {
     const trials:Located<Exercise>[]=[];
     const evaluations:Located<Review>[]=[];
+    const courses:Located<Course>[]=[];
     for (const {live} of this.current.values()) {
       if (live?.kind==="trial") trials.push(live);
       if (live?.kind==="review") evaluations.push(live);
+      if (live?.kind==="course") courses.push(live);
     }
-    return {trials,evaluations};
+    return {trials,evaluations,courses};
   }
 }
 

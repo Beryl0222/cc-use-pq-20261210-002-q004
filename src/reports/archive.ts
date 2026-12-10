@@ -6,6 +6,17 @@ import { inspect,origins,request,type Inspection } from "./inspect.js";
 
 interface BundleProof { file:string; code:string; from:number; to:number; sha:string }
 
+export interface CourseConclusion {
+  id:string;
+  stations:string[];
+  complete:boolean;
+  start:{start:number;end:number}[];
+  earliest:number|null;
+  reachesThrough:number;
+  blocked:{position:number;station:string;previous:string|null;reason:string;cutoff:number}|null;
+  missing:{position:number;station:string;previous:string|null;reason:string;cutoff:number}[];
+}
+
 export interface Body {
   schema:1;
   label:string;
@@ -13,6 +24,8 @@ export interface Body {
   request:Inspection["asked"];
   line:Inspection["overall"];
   stations:{station:string;pairs:{start:number;end:number;channels:string[];trials:string[]}[]}[];
+  /** Course conclusions settled at this receipt cutoff, kept separately from the line. */
+  course:CourseConclusion[];
   references:Evidence[];
   bundles:BundleProof[];
 }
@@ -56,6 +69,12 @@ export function issue(view:Inspection,input:unknown):Archive {
     stations:view.stations.map(row=>({station:row.station,pairs:row.pairs
       .filter(v=>v.end>best.start && v.start<best.end)
       .map(v=>({start:Math.max(v.start,best.start),end:Math.min(v.end,best.end),channels:[v.left,v.right],trials:v.trials}))})),
+    course:view.course.orders.map(row=>({id:row.id,stations:row.stations,complete:row.complete,
+      start:row.start,earliest:row.earliest,reachesThrough:row.reachesThrough,
+      blocked:row.blocked?{position:row.blocked.position,station:row.blocked.station,
+        previous:row.blocked.previous,reason:row.blocked.reason,cutoff:row.blocked.cutoff}:null,
+      missing:row.missing.map(gap=>({position:gap.position,station:gap.station,
+        previous:gap.previous,reason:gap.reason,cutoff:gap.cutoff}))})),
     references,bundles:bundlesFor(view,references)};
   return {body,checksum:digest(ordered(body))};
 }
@@ -102,9 +121,21 @@ export function opened(raw:unknown):Archive {
   const data=obj(raw,"archive");
   only(data,["body","checksum"],"archive");
   const body=obj(data.body,"body");
-  only(body,["schema","label","rules","request","line","stations","references","bundles"],"body");
+  only(body,["schema","label","rules","request","line","stations","course","references","bundles"],"body");
   if (body.schema!==1 || !Array.isArray(body.references) || !Array.isArray(body.bundles) ||
-    !Array.isArray(body.stations)) throw new Error("invalid archive schema");
+    !Array.isArray(body.stations) || !Array.isArray(body.course)) throw new Error("invalid archive schema");
+  const orders=many(body.course,"archive orders",0,12,raw=>{
+    const order=obj(raw,"archive order");
+    only(order,["id","stations","complete","start","earliest","reachesThrough","blocked","missing"],
+      "archive order");
+    const stations=many(order.stations,"archive order stations",1,60,
+      entry=>id(entry,"archive order station"));
+    unique(stations,"archive order station");
+    if (typeof order.complete!=="boolean" || !Array.isArray(order.start) ||
+      !Array.isArray(order.missing)) throw new Error("invalid archive order");
+    return order;
+  });
+  unique(orders.map(row=>id(row.id,"archive order")),"archive order");
   id(body.label,"archive label");
   readRules(body.rules);
   request(body.request);

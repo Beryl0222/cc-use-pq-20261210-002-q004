@@ -1,6 +1,6 @@
 import type { Evidence } from "../wire/bundles.js";
 import type { Book } from "./book.js";
-import type { Exercise, Located, Review } from "./entries.js";
+import type { Course, Exercise, Located, Review } from "./entries.js";
 import { lex } from "./fields.js";
 import type { Rules, Station } from "./policy.js";
 
@@ -14,6 +14,10 @@ export interface Decision {
   row:Located<Exercise>;
   status:TrialStatus;
   checks:Checked[];
+  evidence:Evidence[];
+}
+export interface CourseDecision {
+  row:Located<Course>;
   evidence:Evidence[];
 }
 
@@ -61,7 +65,9 @@ export function approve(rules:Rules,book:Book) {
   }
   const decisions=book.trials.map(row=>decide(row,checks.get(checkKey(row.station,row.name))??[]));
   decisions.sort((a,b)=>lex(a.row.station,b.row.station)||lex(a.row.channel,b.row.channel)||lex(a.row.name,b.row.name));
-  return {decisions,detached};
+  const courses:CourseDecision[]=book.courses.map(row=>({row,evidence:[row.origin]}))
+    .sort((a,b)=>lex(a.row.station,b.row.station)||lex(a.row.name,b.row.name));
+  return {decisions,detached,courses};
 }
 
 export function checkExplanation(decisions:Decision[],station:Station,name:string) {
